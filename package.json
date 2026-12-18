@@ -10,6 +10,7 @@
     "dev:web": "npm run dev --workspace @blanket-run/web",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
     "sam:build": "sam build --template-file infrastructure/template.yaml",
     "sam:local": "npm run sam:build && sam local start-api --template-file .aws-sam/build/template.yaml --parameter-overrides WebOrigin='*'"
   }

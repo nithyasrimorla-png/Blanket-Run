@@ -1,5 +1,9 @@
 {
   "name": "@blanket-run/engine",
   "private": true,
-  "version": "0.1.0"
+  "version": "0.1.0",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --noEmit false --module CommonJS --moduleResolution Node --outDir dist && node --test test/*.test.cjs"
+  }
 }
