@@ -3,11 +3,20 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "build": "tsc --noEmit false --outDir dist",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --noEmit false --outDir dist && node --test dist/test/*.test.js",
+    "test:claims": "npm run build && node --test dist/test/claim-concurrency.test.js",
+    "seed:demo": "npm run build && node dist/src/scripts/seed-demo.js"
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.147",
     "@types/node": "^22.10.2",
     "typescript": "^5.7.2"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1193.0",
+    "@aws-sdk/lib-dynamodb": "^3.1193.0",
+    "@blanket-run/engine": "^0.1.0"
   }
 }

@@ -9,7 +9,8 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background: #f7f8f5;
+  background: #f3f6f5;
+  color-scheme: light;
 }
 
 html {
@@ -23,6 +24,22 @@ body {
   min-height: 100vh;
 }
 
+button,
+select {
+  font: inherit;
+}
+
 a {
   text-decoration: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

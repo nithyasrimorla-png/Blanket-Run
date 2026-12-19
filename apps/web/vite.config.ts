@@ -13,6 +13,22 @@ export default defineConfig(({ mode }) => {
           target: "http://127.0.0.1:3000",
           changeOrigin: true,
         },
+        "/shelters": {
+          target: "http://127.0.0.1:3000",
+          changeOrigin: true,
+        },
+        "/stock": {
+          target: "http://127.0.0.1:3000",
+          changeOrigin: true,
+        },
+        "/plans": {
+          target: "http://127.0.0.1:3000",
+          changeOrigin: true,
+        },
+        "/runs": {
+          target: "http://127.0.0.1:3000",
+          changeOrigin: true,
+        },
       },
     },
     define: {

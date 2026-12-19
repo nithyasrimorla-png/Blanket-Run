@@ -7,5 +7,5 @@
     "types": ["aws-lambda", "node"],
     "noEmit": true
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts"]
 }

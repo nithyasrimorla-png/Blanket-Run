@@ -1,9 +1,12 @@
 # Blanket Run
 
-Blanket Run is a winter-relief coordination platform. This repository is a
-Block 0 project skeleton: it provides a React web app, a TypeScript AWS Lambda
-health endpoint, a reserved shared-engine package, and AWS SAM infrastructure.
-No relief-coordination behavior has been implemented yet.
+Blanket Run is a winter-relief coordination platform. The repository provides
+a React web app, an AWS Lambda API, a pure TypeScript allocation engine, and
+AWS SAM infrastructure for a single-table DynamoDB data layer.
+
+The hackathon deployment is a **single-organization demonstration workspace**.
+All demo fixtures and cold-night scenarios are synthetic; multi-tenant data
+isolation is not implemented, so do not load real or cross-organization data.
 
 ## Repository layout
 
@@ -11,9 +14,9 @@ No relief-coordination behavior has been implemented yet.
 apps/
   web/                 React, Vite, TypeScript, and Tailwind CSS
 services/
-  api/                 TypeScript Lambda handlers
+  api/                 TypeScript Lambda handlers and DynamoDB repository
 packages/
-  engine/              Reserved for shared, runtime-independent domain logic
+  engine/              Shared allocation and urgency logic
 infrastructure/
   template.yaml        AWS SAM template
 ```
@@ -44,53 +47,71 @@ npm run dev:web
 
 `npm run sam:local` builds the Lambda and serves the built template at
 `http://127.0.0.1:3000`; the local `/health` route does not use the deployed
-`/v1` stage prefix. In development, the web app requests `/health` from its own
-origin and Vite proxies that request to the local SAM API. This works in
-Codespaces while port 3000 remains private; no forwarded API URL or browser
-CORS configuration is needed. Open the Vite URL printed in the web terminal.
-For deployed builds, set `VITE_API_BASE_URL` to the deployed API base URL; the
+`/v1` stage prefix. In development, Vite proxies `/health`, `/shelters`,
+`/stock`, `/plans`, and `/runs` to the local SAM API. This works in Codespaces
+while port 3000 remains private; no forwarded API URL or browser CORS
+configuration is needed. Open the Vite URL printed in the web terminal. For
+deployed builds, set `VITE_API_BASE_URL` to the deployed API base URL; the
 deployed API continues to use the configured `WebOrigin` parameter.
-The app checks `GET /health` and reports the actual API response or connection
-failure; it does not simulate a healthy service.
+
+The operations dashboard displays data returned by the API and shows loading,
+empty, and error states rather than fabricated statistics. It uses Cognito
+Hosted UI authorization-code flow with PKCE. Admins can view operations, preview
+and publish plans, and run a simulated cold-night what-if using the shared
+allocation engine. Volunteers can view, claim, and release delivery runs with
+their verified Cognito identity. Demo fixture records are labeled synthetic.
+
+The API supplies one shelter destination per delivery run; it does not supply
+ordered multi-stop routes, shelter addresses, or distance estimates. The
+dashboard does not invent these details or show a delivery-completed state.
+
+For the cold-night simulation, each degree colder than the user-entered
+reference adds two points to the shelter's current cold-exposure score, bounded
+to 0–100. This is a transparent scenario assumption, not a weather model or
+forecast.
 
 Other useful commands:
 
 ```sh
 npm run build       # Build all workspace packages that define a build script
 npm run typecheck   # Type-check the web app, API, and shared engine
+npm test            # Run allocation-engine and API tests
 npm run sam:build   # Build the Lambda using AWS SAM
 ```
 
-Override the API URL by setting `VITE_API_BASE_URL` in `apps/web/.env` and
-restarting Vite. Vite environment variables are public and must never contain
-credentials.
+Set the `VITE_COGNITO_*` public configuration in `apps/web/.env` and restart
+Vite; without it, the app shows a configuration screen rather than offering
+fake sign-in. The Cognito app client must be a public client with
+authorization-code grant and PKCE enabled, and its callback/sign-out URLs must
+match the dashboard origin. The OIDC session is stored in browser session
+storage, never local storage. Vite variables are public and must never contain
+secrets or tokens.
 
 ## AWS configuration and deployment
 
 No AWS credentials are stored in this repository. Configure credentials using
 your normal AWS CLI profile, environment, or approved credential provider, and
-select the deployment region/account through your AWS CLI configuration or SAM
-guided deploy prompts. Do not put credentials in `.env` files.
+select the deployment region/account through your AWS CLI profile. Do not put
+credentials in `.env` files.
 
-Build and deploy from the repository root:
+The SAM template requires a Cognito user-pool ARN and the exact names of
+existing administrator and volunteer groups. All API routes except
+`GET /health` use its Cognito authorizer; claim identity comes from the verified
+token `sub`, never a request body. Only members of the configured administrator
+group can publish plans; only members of the volunteer group can claim or
+release runs. The pool, app client, and groups must be configured separately.
+`WebOrigin` must be set to the exact deployed frontend origin. This project is
+for one organization and does not provide multi-tenant isolation. See the
+[API deployment guide](services/api/README.md) for exact deployment, seed,
+verification, and cleanup commands.
 
-```sh
-npm run sam:build
-sam deploy --guided --template-file .aws-sam/build/template.yaml
-```
+The deployment and AWS verification commands are documentation only. No
+deployment, seed write, or live DynamoDB transaction has been performed.
 
-The SAM template currently allows browser requests from
-`http://localhost:5173`. Before hosting the web app elsewhere, set the
-`WebOrigin` CloudFormation parameter to the intended web origin during guided
-deployment. The value configures both API Gateway CORS and the Lambda response.
-Set `VITE_API_BASE_URL` to the deployed API base URL when building the web app.
+## Block 3 dashboard scope
 
-AWS deployment, IAM policy review, domain/HTTPS setup, and production CORS
-configuration require manual AWS account configuration. The deployment command
-is documented only; no deployment has been run or assumed successful.
-
-## Block 0 scope
-
-This skeleton includes the web application layout and a real API health check.
-It does not include authentication, persistence, relief requests, allocation,
-volunteer workflows, or deployment automation.
+The dashboard uses shared API contracts and the allocation engine. Cognito
+sign-in, the volunteer claim/release workflow, and the simulated cold-night
+scenario are implemented; live Cognito configuration, AWS deployment,
+multi-tenant isolation, and real-world weather integration are not verified or
+claimed.

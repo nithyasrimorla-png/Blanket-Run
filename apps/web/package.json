@@ -9,7 +9,9 @@
     "typecheck": "tsc -b --pretty"
   },
   "dependencies": {
+    "@blanket-run/engine": "^0.1.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "oidc-client-ts": "^3.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

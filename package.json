@@ -12,6 +12,6 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "sam:build": "sam build --template-file infrastructure/template.yaml",
-    "sam:local": "npm run sam:build && sam local start-api --template-file .aws-sam/build/template.yaml --parameter-overrides WebOrigin='*'"
+    "sam:local": "npm run sam:build && sam local start-api --template-file .aws-sam/build/template.yaml --parameter-overrides WebOrigin='*' CognitoUserPoolArn='arn:aws:cognito-idp:us-east-1:000000000000:userpool/us-east-1_local' AdminCognitoGroup=BlanketRunAdmins VolunteerCognitoGroup=BlanketRunVolunteers ClaimAccessMode=local-demo"
   }
 }

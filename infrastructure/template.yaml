@@ -1,12 +1,30 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
-Description: Blanket Run API infrastructure (Block 0)
+Description: Blanket Run API and single-table data layer
 
 Parameters:
   WebOrigin:
     Type: String
-    Default: http://localhost:5173
-    Description: Browser origin allowed to call the API
+    Description: Required exact browser origin allowed to call the API
+  CognitoUserPoolArn:
+    Type: String
+    Description: Cognito user pool ARN required for protected API methods
+  AdminCognitoGroup:
+    Type: String
+    MinLength: 1
+    Description: Existing Cognito group allowed to publish plans
+  VolunteerCognitoGroup:
+    Type: String
+    MinLength: 1
+    Description: Existing Cognito group allowed to claim and release runs
+  ClaimAccessMode:
+    Type: String
+    Default: disabled
+    AllowedValues:
+      - disabled
+      - cognito
+      - local-demo
+    Description: Enable Cognito claims or an explicitly local SAM demo identity
 
 Globals:
   Function:
@@ -22,16 +40,63 @@ Resources:
     Type: AWS::Serverless::Api
     Properties:
       StageName: v1
+      Auth:
+        DefaultAuthorizer: CognitoAuthorizer
+        AddDefaultAuthorizerToCorsPreflight: false
+        Authorizers:
+          CognitoAuthorizer:
+            UserPoolArn: !Ref CognitoUserPoolArn
       Cors:
-        AllowMethods: "'GET,OPTIONS'"
-        AllowHeaders: "'Content-Type'"
+        AllowMethods: "'GET,POST,OPTIONS'"
+        AllowHeaders: "'Authorization,Content-Type,Idempotency-Key'"
         AllowOrigin: !Sub "'${WebOrigin}'"
+      GatewayResponses:
+        DEFAULT_4XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: !Sub "'${WebOrigin}'"
+              Access-Control-Allow-Headers: "'Authorization,Content-Type,Idempotency-Key'"
+              Access-Control-Allow-Methods: "'GET,POST,OPTIONS'"
+        DEFAULT_5XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: !Sub "'${WebOrigin}'"
+              Access-Control-Allow-Headers: "'Authorization,Content-Type,Idempotency-Key'"
+              Access-Control-Allow-Methods: "'GET,POST,OPTIONS'"
+
+  BlanketRunTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
 
   HealthFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: ../services/api/
-      Handler: src/handlers/health.handler
+      CodeUri: ../
+      Handler: services/api/src/handlers/health.handler
       Events:
         Health:
           Type: Api
@@ -39,11 +104,97 @@ Resources:
             RestApiId: !Ref BlanketRunApi
             Path: /health
             Method: GET
+            Auth:
+              Authorizer: NONE
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
         EntryPoints:
-          - src/handlers/health.ts
+          - services/api/src/handlers/health.ts
+        Format: cjs
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../
+      Handler: services/api/src/handlers/api.handler
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref BlanketRunTable
+          CLAIM_ACCESS_MODE: !Ref ClaimAccessMode
+          ADMIN_COGNITO_GROUP: !Ref AdminCognitoGroup
+          VOLUNTEER_COGNITO_GROUP: !Ref VolunteerCognitoGroup
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:Query
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+                - dynamodb:ConditionCheckItem
+                - dynamodb:TransactWriteItems
+              Resource:
+                - !GetAtt BlanketRunTable.Arn
+                - !Sub "${BlanketRunTable.Arn}/index/*"
+      Events:
+        ListShelters:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketRunApi
+            Path: /shelters
+            Method: GET
+        ListStock:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketRunApi
+            Path: /stock
+            Method: GET
+        PreviewPlan:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketRunApi
+            Path: /plans/preview
+            Method: POST
+        PublishPlan:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketRunApi
+            Path: /plans
+            Method: POST
+        GetPlan:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketRunApi
+            Path: /plans/{id}
+            Method: GET
+        ListRuns:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketRunApi
+            Path: /runs
+            Method: GET
+        ClaimRun:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketRunApi
+            Path: /runs/{id}/claim
+            Method: POST
+        ReleaseRun:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketRunApi
+            Path: /runs/{id}/release
+            Method: POST
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - services/api/src/handlers/api.ts
         Format: cjs
         Minify: true
         Target: es2022
@@ -53,3 +204,6 @@ Outputs:
   ApiBaseUrl:
     Description: Base URL for the Blanket Run API
     Value: !Sub "https://${BlanketRunApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/v1"
+  BlanketRunTableName:
+    Description: Name of the Blanket Run single-table DynamoDB table
+    Value: !Ref BlanketRunTable

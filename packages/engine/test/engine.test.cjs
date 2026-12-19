@@ -6,6 +6,7 @@ const {
   DEMO_AVAILABLE_STOCK,
   DEMO_DATA_LABEL,
   DEMO_SHELTERS,
+  simulateColdExposure,
   scoreUrgency,
 } = require("../dist/index.js");
 
@@ -80,6 +81,15 @@ test("urgency weights are configurable and delivery age is capped", () => {
 
   assert.equal(result.score, 80);
   assert.equal(result.components.daysSinceLastDelivery, 100);
+});
+
+test("cold-night simulation adjusts exposure and clamps it to its valid range", () => {
+  assert.equal(simulateColdExposure(50, 0, -5), 60);
+  assert.equal(simulateColdExposure(50, 0, 5), 40);
+  assert.equal(simulateColdExposure(98, 0, -5), 100);
+  assert.equal(simulateColdExposure(2, 0, 5), 0);
+  assert.equal(simulateColdExposure(50, -3, -3), 50);
+  assert.throws(() => simulateColdExposure(50, Number.NaN, 0), RangeError);
 });
 
 test("water-filling is fair and tie-breaking is independent of input order", () => {

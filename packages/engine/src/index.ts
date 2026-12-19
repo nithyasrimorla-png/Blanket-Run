@@ -68,6 +68,32 @@ export const DEFAULT_URGENCY_WEIGHTS: UrgencyWeights = Object.freeze({
 });
 
 export const DEFAULT_DAYS_TO_MAX_URGENCY = 30;
+export const DEFAULT_COLD_EXPOSURE_PER_CELSIUS = 2;
+
+export function simulateColdExposure(
+  coldExposure: number,
+  baselineMinimumCelsius: number,
+  scenarioMinimumCelsius: number,
+): number {
+  const exposure = assertPercentage(coldExposure, "coldExposure");
+  if (
+    !Number.isFinite(baselineMinimumCelsius) ||
+    !Number.isFinite(scenarioMinimumCelsius)
+  ) {
+    throw new RangeError("minimum temperatures must be finite numbers");
+  }
+
+  const temperatureDrop = baselineMinimumCelsius - scenarioMinimumCelsius;
+  return roundToTwo(
+    Math.min(
+      100,
+      Math.max(
+        0,
+        exposure + temperatureDrop * DEFAULT_COLD_EXPOSURE_PER_CELSIUS,
+      ),
+    ),
+  );
+}
 
 export function calculateDemandGap(shelter: DemandGapInput): number {
   const targetDemand = getTargetDemand(shelter);
