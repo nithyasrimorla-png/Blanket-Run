@@ -1,6 +1,18 @@
 import type { AllocationPlan } from "@blanket-run/engine";
+import { ApiRequestError } from "./api-error";
+import {
+  claimDemoRun,
+  getDemoRuns,
+  getDemoShelters,
+  getDemoStock,
+  previewDemoPlan,
+  publishDemoPlan,
+  releaseDemoRun,
+} from "./demo-api";
 
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+const isLocalDemo =
+  import.meta.env.DEV && import.meta.env.VITE_DEMO_MODE === "true";
 let tokenProvider: (() => Promise<string | undefined>) | undefined;
 let unauthorizedHandler: (() => Promise<void>) | undefined;
 
@@ -74,32 +86,36 @@ export interface PublishedPlan extends PlanPreview {
   readonly status: "PUBLISHED";
 }
 
-export class ApiRequestError extends Error {
-  constructor(
-    message: string,
-    readonly statusCode?: number,
-  ) {
-    super(message);
-    this.name = "ApiRequestError";
-  }
-}
+export { ApiRequestError } from "./api-error";
 
 export async function getShelters(): Promise<ShelterRecord[]> {
+  if (isLocalDemo) {
+    return getDemoShelters();
+  }
   const response = await requestJson<{ shelters: ShelterRecord[] }>("/shelters");
   return response.shelters;
 }
 
 export async function getStock(): Promise<StockRecord[]> {
+  if (isLocalDemo) {
+    return getDemoStock();
+  }
   const response = await requestJson<{ stock: StockRecord[] }>("/stock");
   return response.stock;
 }
 
 export async function getRuns(): Promise<DeliveryRun[]> {
+  if (isLocalDemo) {
+    return getDemoRuns();
+  }
   const response = await requestJson<{ runs: DeliveryRun[] }>("/runs");
   return response.runs;
 }
 
 export async function claimRun(runId: string): Promise<DeliveryRun> {
+  if (isLocalDemo) {
+    return claimDemoRun(runId);
+  }
   const response = await requestJson<DeliveryRunRequest>(
     `/runs/${encodeURIComponent(runId)}/claim`,
     { method: "POST" },
@@ -108,6 +124,9 @@ export async function claimRun(runId: string): Promise<DeliveryRun> {
 }
 
 export async function releaseRun(runId: string): Promise<DeliveryRun> {
+  if (isLocalDemo) {
+    return releaseDemoRun(runId);
+  }
   const response = await requestJson<DeliveryRunRequest>(
     `/runs/${encodeURIComponent(runId)}/release`,
     { method: "POST" },
@@ -118,6 +137,9 @@ export async function releaseRun(runId: string): Promise<DeliveryRun> {
 export async function previewPlan(
   request: PlanRequest,
 ): Promise<PlanPreview> {
+  if (isLocalDemo) {
+    return previewDemoPlan(request);
+  }
   const response = await requestJson<{ preview: PlanPreview }>("/plans/preview", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -130,6 +152,9 @@ export async function publishPlan(
   request: PlanRequest,
   idempotencyKey: string,
 ): Promise<PublishedPlan> {
+  if (isLocalDemo) {
+    return publishDemoPlan(request, idempotencyKey);
+  }
   const response = await requestJson<{ plan: PublishedPlan }>("/plans", {
     method: "POST",
     headers: {

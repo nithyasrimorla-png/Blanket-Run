@@ -27,18 +27,40 @@ product logic can be added without coupling it to the UI or AWS runtime.
 ## Prerequisites
 
 - Node.js 20.19+ (or 22.12+) and npm
-- AWS SAM CLI to run or build the Lambda locally
-- Docker, when using `sam local`
-- AWS CLI and an AWS account only when deploying
+
+The local browser demo needs only Node.js and npm. AWS SAM CLI and Docker are
+needed only for the separate SAM local API workflow; AWS CLI and an AWS account
+are needed only when deploying.
 
 ## Local setup
 
 ```sh
 npm install
-cp apps/web/.env.example apps/web/.env
+npm run demo
 ```
 
-Start the API and web app in separate terminals:
+Open the Vite URL printed in the terminal. The local demo includes synthetic
+shelters and stock, allocation previews and publishing, delivery-run creation,
+and volunteer claim/release interactions. Use the role selector in the header
+to switch between the simulated administrator and volunteer roles.
+
+This mode runs entirely in the browser and does not require Cognito, AWS
+credentials, Docker, the SAM CLI, a backend, or network access to AWS. All
+actions are simulated in temporary in-memory state and reset on page reload.
+The dashboard displays a persistent local-demo notice; its fake roles and
+interactions are not authentication or authorization and must not be used with
+real data or for real deliveries.
+
+### SAM local API (separate workflow)
+
+This is not the credential-free browser demo. It runs the Lambda API, whose
+repository is configured for DynamoDB; depending on your local AWS SDK
+configuration, API actions may access a real AWS table. The `npm run demo`
+workflow above avoids this API entirely.
+
+To run the Lambda against the SAM template instead, copy
+`apps/web/.env.example` to `apps/web/.env` and start the API and web app in
+separate terminals:
 
 ```sh
 npm run sam:local
@@ -73,15 +95,16 @@ forecast.
 Other useful commands:
 
 ```sh
+npm run demo        # Fully local browser demo; no AWS services are used
 npm run build       # Build all workspace packages that define a build script
 npm run typecheck   # Type-check the web app, API, and shared engine
 npm test            # Run allocation-engine and API tests
 npm run sam:build   # Build the Lambda using AWS SAM
 ```
 
-Set the `VITE_COGNITO_*` public configuration in `apps/web/.env` and restart
-Vite; without it, the app shows a configuration screen rather than offering
-fake sign-in. The Cognito app client must be a public client with
+For the connected Cognito workflow, set the `VITE_COGNITO_*` public
+configuration in `apps/web/.env` and restart Vite; without it, the app shows a
+configuration screen rather than offering fake sign-in. The Cognito app client must be a public client with
 authorization-code grant and PKCE enabled, and its callback/sign-out URLs must
 match the dashboard origin. The OIDC session is stored in browser session
 storage, never local storage. Vite variables are public and must never contain

@@ -36,24 +36,46 @@ export function getCognitoConfiguration(): {
 
 export interface CognitoAuthController {
   readonly isConfigured: boolean;
+  readonly isDemoMode: boolean;
   readonly identity: AuthIdentity | null;
   readonly isReady: boolean;
   readonly error: string | null;
   readonly notice: string | null;
   signIn(): Promise<void>;
   signOut(): Promise<void>;
+  setDemoRole(role: "administrator" | "volunteer"): void;
 }
 
 export function useCognitoAuth(): CognitoAuthController {
-  const [client] = useState(() => createUserManager(config.settings));
+  const isDemoMode =
+    import.meta.env.DEV && import.meta.env.VITE_DEMO_MODE === "true";
+  const [client] = useState(() =>
+    createUserManager(isDemoMode ? null : config.settings),
+  );
+  const [demoRole, setDemoRole] = useState<AppRole>("administrator");
   const [user, setUser] = useState<User | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(client.error);
   const [notice, setNotice] = useState<string | null>(null);
 
   const identity = useMemo(
-    () => (user && config.settings ? getIdentity(user, config.settings) : null),
-    [user],
+    () =>
+      isDemoMode
+        ? {
+            subject:
+              demoRole === "volunteer"
+                ? "demo-volunteer-01"
+                : "demo-administrator-01",
+            email:
+              demoRole === "volunteer"
+                ? "demo.volunteer@example.invalid"
+                : "demo.admin@example.invalid",
+            role: demoRole,
+          }
+        : user && config.settings
+          ? getIdentity(user, config.settings)
+          : null,
+    [demoRole, isDemoMode, user],
   );
 
   useEffect(() => {
@@ -183,13 +205,15 @@ export function useCognitoAuth(): CognitoAuthController {
   }, [client.manager]);
 
   return {
-    isConfigured: Boolean(client.manager && config.settings),
+    isConfigured: isDemoMode || Boolean(client.manager && config.settings),
+    isDemoMode,
     identity,
     isReady,
     error,
     notice,
     signIn,
     signOut,
+    setDemoRole: (role) => setDemoRole(role),
   };
 }
 

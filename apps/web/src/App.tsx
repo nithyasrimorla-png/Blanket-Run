@@ -91,6 +91,7 @@ function App() {
         identity={auth.identity}
         authError={auth.error}
         onSignOut={() => void auth.signOut()}
+        onDemoRoleChange={auth.isDemoMode ? auth.setDemoRole : undefined}
       />
     );
   }
@@ -99,6 +100,8 @@ function App() {
       identity={auth.identity}
       authError={auth.error}
       onSignOut={() => void auth.signOut()}
+      isDemoMode={auth.isDemoMode}
+      onDemoRoleChange={auth.isDemoMode ? auth.setDemoRole : undefined}
     />
   );
 }
@@ -107,10 +110,14 @@ function AdminDashboard({
   identity,
   authError,
   onSignOut,
+  isDemoMode,
+  onDemoRoleChange,
 }: {
   identity: AuthIdentity;
   authError: string | null;
   onSignOut: () => void;
+  isDemoMode: boolean;
+  onDemoRoleChange?: (role: "administrator" | "volunteer") => void;
 }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loadError, setLoadError] = useState<Error | null>(null);
@@ -324,7 +331,9 @@ function AdminDashboard({
                       minute: "2-digit",
                     })}`
                   : isLoading
-                    ? "Loading API data"
+                    ? isDemoMode
+                      ? "Loading local demo data"
+                      : "Loading API data"
                     : "No data loaded"}
               </span>
               <button
@@ -341,7 +350,11 @@ function AdminDashboard({
                   {isLoading ? "Refreshing" : "Refresh"}
                 </span>
               </button>
-              <IdentityControl identity={identity} onSignOut={onSignOut} />
+              <IdentityControl
+                identity={identity}
+                onSignOut={onSignOut}
+                onDemoRoleChange={onDemoRoleChange}
+              />
             </div>
           </div>
           <nav
@@ -361,6 +374,7 @@ function AdminDashboard({
         </header>
 
         <main className="mx-auto max-w-[1480px] space-y-8 px-4 py-7 sm:px-7 sm:py-9 lg:px-10">
+          {isDemoMode && <LocalDemoNotice />}
           {authError && <InlineError message={authError} />}
           <section
             aria-labelledby="page-title"
@@ -420,14 +434,14 @@ function AdminDashboard({
               icon="shelter"
               label="Shelters"
               value={data ? formatNumber(data.shelters.length) : isLoading ? "…" : "—"}
-              detail="In the current API response"
+              detail="In the connected dataset"
               color="pine"
             />
             <MetricCard
               icon="people"
               label="People needing supplies"
               value={data ? formatNumber(peopleNeedingSupplies) : isLoading ? "…" : "—"}
-              detail="People at shelters with an unmet listed need"
+              detail="People at shelters with a listed unmet need"
               color="blue"
             />
             <MetricCard
@@ -458,15 +472,15 @@ function AdminDashboard({
             <SectionHeading
               eyebrow="People first"
               title="Shelter needs"
-              description="Coverage and urgency are derived with the shared allocation engine from API-reported needs and inventory."
+              description="Coverage and urgency are derived with the shared allocation engine from the listed shelter needs and inventory."
               count={data ? `${data.shelters.length} shelters` : undefined}
             />
             {!data && isLoading ? (
               <LoadingPanel label="Loading shelter information…" />
             ) : !data ? null : data.shelters.length === 0 ? (
               <EmptyPanel
-                title="No shelters in the API response"
-                detail="Shelter records will appear here when the connected API returns them."
+                title="No shelters in the connected dataset"
+                detail="Shelter records will appear here when data is available."
               />
             ) : (
               <div className="grid gap-4 xl:grid-cols-2">
@@ -493,7 +507,7 @@ function AdminDashboard({
             ) : !data ? null : inventoryRows.length === 0 ? (
               <EmptyPanel
                 title="No supplies configured"
-                detail="The API has not returned stock records or shelter supply needs."
+                detail="No stock records or shelter supply needs are available."
               />
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -528,7 +542,11 @@ function AdminDashboard({
             <SectionHeading
               eyebrow="Plan with the engine"
               title="Allocation planning"
-              description="Request a server-generated preview. Allocation quantities and explanations come from the API, not a second frontend algorithm."
+              description={
+                isDemoMode
+                  ? "Generate a simulated preview in this browser using the shared allocation engine. No AWS API or database is called."
+                  : "Request a server-generated preview. Allocation quantities and explanations come from the API, not a second frontend algorithm."
+              }
             />
             <div className="grid gap-5 xl:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]">
               <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
@@ -541,7 +559,8 @@ function AdminDashboard({
                       Build a plan preview
                     </h3>
                     <p className="mt-1 text-sm leading-5 text-slate-500">
-                      Choose a hub and supply type available from the API.
+                      Choose a hub and supply type available from{" "}
+                      {isDemoMode ? "the local demo fixtures" : "the API"}.
                     </p>
                   </div>
                 </div>
@@ -593,8 +612,9 @@ function AdminDashboard({
                 </button>
                 {planError && <InlineError message={planError} />}
                 <p className="mt-4 text-xs leading-5 text-slate-500">
-                  Publishing reserves hub stock and shelter inventory in a
-                  transaction. You will be asked to confirm first.
+                  {isDemoMode
+                    ? "Publishing updates only this browser's temporary demo state. You will be asked to confirm first."
+                    : "Publishing reserves hub stock and shelter inventory in a transaction. You will be asked to confirm first."}
                 </p>
               </div>
 
@@ -608,8 +628,8 @@ function AdminDashboard({
                       Your plan preview will appear here
                     </h3>
                     <p className="mt-1 max-w-sm text-sm leading-6 text-slate-500">
-                      Choose a supply and ask the API to calculate a
-                      capacity-aware allocation.
+                      Choose a supply and calculate a capacity-aware
+                      allocation{isDemoMode ? " locally" : " with the API"}.
                     </p>
                   </div>
                 ) : (
@@ -617,6 +637,7 @@ function AdminDashboard({
                     draft={planDraft}
                     publishedPlan={publishedPlan}
                     shelters={data?.shelters ?? []}
+                    isDemoMode={isDemoMode}
                     onPublish={() => setIsConfirmOpen(true)}
                     isPublishing={isPublishing}
                   />
@@ -631,6 +652,7 @@ function AdminDashboard({
         <PublishConfirmation
           draft={planDraft}
           isPublishing={isPublishing}
+          isDemoMode={isDemoMode}
           onCancel={() => setIsConfirmOpen(false)}
           onConfirm={() => void handlePublish()}
         />
@@ -771,9 +793,11 @@ function AuthScreen({
 function IdentityControl({
   identity,
   onSignOut,
+  onDemoRoleChange,
 }: {
   identity: AuthIdentity;
   onSignOut: () => void;
+  onDemoRoleChange?: (role: "administrator" | "volunteer") => void;
 }) {
   return (
     <div className="flex items-center gap-2">
@@ -785,13 +809,35 @@ function IdentityControl({
           {identity.role}
         </span>
       </span>
-      <button
-        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-slate-300 hover:bg-slate-50"
-        onClick={onSignOut}
-        type="button"
-      >
-        Sign out
-      </button>
+      {onDemoRoleChange ? (
+        <label className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-950">
+          Local demo
+          <select
+            aria-label="Switch simulated demo role"
+            className="rounded-lg border border-amber-300 bg-white px-2 py-1 text-xs"
+            onChange={(event) => {
+              if (
+                event.target.value === "administrator" ||
+                event.target.value === "volunteer"
+              ) {
+                onDemoRoleChange(event.target.value);
+              }
+            }}
+            value={identity.role}
+          >
+            <option value="administrator">Admin</option>
+            <option value="volunteer">Volunteer</option>
+          </select>
+        </label>
+      ) : (
+        <button
+          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+          onClick={onSignOut}
+          type="button"
+        >
+          Sign out
+        </button>
+      )}
     </div>
   );
 }
@@ -800,10 +846,12 @@ function VolunteerDashboard({
   identity,
   authError,
   onSignOut,
+  onDemoRoleChange,
 }: {
   identity: AuthIdentity;
   authError: string | null;
   onSignOut: () => void;
+  onDemoRoleChange?: (role: "administrator" | "volunteer") => void;
 }) {
   const [runs, setRuns] = useState<DeliveryRun[] | null>(null);
   const [shelters, setShelters] = useState<ShelterRecord[]>([]);
@@ -882,7 +930,11 @@ function VolunteerDashboard({
       <header className="sticky top-0 z-10 border-b border-slate-200/80 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-7">
           <Brand compact />
-          <IdentityControl identity={identity} onSignOut={onSignOut} />
+          <IdentityControl
+            identity={identity}
+            onSignOut={onSignOut}
+            onDemoRoleChange={onDemoRoleChange}
+          />
         </div>
       </header>
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-7 sm:py-10">
@@ -895,11 +947,17 @@ function VolunteerDashboard({
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
             Review the destination and supplies, then claim a run using your
-            Cognito identity. Runs have one destination; the API does not provide
-            ordered multi-stop routes or distance estimates.
+            {" "}
+            {onDemoRoleChange
+              ? "simulated local demo identity"
+              : "Cognito identity"}
+            .{" "}
+            Runs have one destination; the API does not provide ordered
+            multi-stop routes or distance estimates.
           </p>
         </section>
 
+        {onDemoRoleChange && <LocalDemoNotice />}
         {authError && <InlineError message={authError} />}
         {demoRuns.length > 0 && (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
@@ -928,7 +986,7 @@ function VolunteerDashboard({
         ) : runs === null ? (
           <EmptyPanel
             title="Delivery runs are unavailable"
-            detail={error ?? "The API did not return delivery runs."}
+            detail={error ?? "No delivery runs are available."}
           />
         ) : runs.length === 0 ? (
           <EmptyPanel
@@ -985,12 +1043,16 @@ function VolunteerDashboard({
                   <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
                     <p className="text-xs text-slate-500">
                       {isMine
-                        ? "This run is claimed by your Cognito account."
+                        ? onDemoRoleChange
+                          ? "This run is claimed by your simulated demo identity."
+                          : "This run is claimed by your Cognito account."
                         : claimedByAnother
                           ? "Another volunteer has claimed this run."
                           : hasMyClaim
                             ? "Release your current run before claiming another."
-                            : "Claiming records your verified Cognito subject."}
+                            : onDemoRoleChange
+                              ? "Claiming updates temporary state in this browser."
+                              : "Claiming records your verified Cognito subject."}
                     </p>
                     {(canClaim || isMine) && (
                       <button
@@ -1110,7 +1172,7 @@ function ColdNightPanel({
               ))
             ) : (
               <option value="">
-                {isLoading ? "Loading API stock…" : "No stock returned by API"}
+                {isLoading ? "Loading stock…" : "No stock available"}
               </option>
             )}
           </select>
@@ -1148,7 +1210,7 @@ function ColdNightPanel({
               </h3>
               <p className="mt-1 max-w-md text-sm leading-6 text-slate-500">
                 Shelter-by-shelter urgency and allocations will appear here.
-                The baseline uses the current API-reported cold exposure.
+                The baseline uses the current reported cold exposure.
               </p>
             </div>
           ) : scenario.comparisons.length === 0 ? (
@@ -1537,12 +1599,14 @@ function PlanPreviewCard({
   draft,
   publishedPlan,
   shelters,
+  isDemoMode,
   onPublish,
   isPublishing,
 }: {
   draft: PlanDraft;
   publishedPlan: PublishedPlan | null;
   shelters: readonly ShelterRecord[];
+  isDemoMode: boolean;
   onPublish: () => void;
   isPublishing: boolean;
 }) {
@@ -1559,7 +1623,11 @@ function PlanPreviewCard({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-lg font-semibold text-slate-950">
-              {publishedPlan ? "Published allocation plan" : "Recommended allocation"}
+              {publishedPlan
+                ? isDemoMode
+                  ? "Simulated allocation plan"
+                  : "Published allocation plan"
+                : "Recommended allocation"}
             </h3>
             {preview.demoData && <DemoBadge />}
           </div>
@@ -1574,7 +1642,8 @@ function PlanPreviewCard({
         </div>
         {publishedPlan ? (
           <span className="w-fit rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
-            Published · {publishedPlan.id.slice(0, 8)}
+            {isDemoMode ? "Simulated · " : "Published · "}
+            {publishedPlan.id.slice(0, 8)}
           </span>
         ) : (
           <button
@@ -1583,7 +1652,7 @@ function PlanPreviewCard({
             onClick={onPublish}
             type="button"
           >
-            Publish plan
+            {isDemoMode ? "Simulate publish" : "Publish plan"}
             <Icon name="arrow" className="h-4 w-4" />
           </button>
         )}
@@ -1685,11 +1754,13 @@ function AllocationRow({
 function PublishConfirmation({
   draft,
   isPublishing,
+  isDemoMode,
   onCancel,
   onConfirm,
 }: {
   draft: PlanDraft;
   isPublishing: boolean;
+  isDemoMode: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -1712,13 +1783,27 @@ function PublishConfirmation({
           <Icon name="warning" className="h-5 w-5" />
         </span>
         <h2 className="mt-4 text-lg font-semibold text-slate-950" id="publish-title">
-          Publish this allocation plan?
+          {isDemoMode
+            ? "Simulate publishing this allocation plan?"
+            : "Publish this allocation plan?"}
         </h2>
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          This will reserve{" "}
-          <strong>{formatNumber(draft.preview.allocatedQuantity)} units</strong>{" "}
-          of {formatItem(draft.preview.itemType)} from {draft.preview.hubId} and
-          create delivery runs. This action cannot be undone from this dashboard.
+          {isDemoMode ? (
+            <>
+              This simulates allocating{" "}
+              <strong>{formatNumber(draft.preview.allocatedQuantity)} units</strong>{" "}
+              of {formatItem(draft.preview.itemType)} from {draft.preview.hubId}{" "}
+              and creating delivery runs. Changes stay in this browser and
+              reset on reload.
+            </>
+          ) : (
+            <>
+              This will reserve{" "}
+              <strong>{formatNumber(draft.preview.allocatedQuantity)} units</strong>{" "}
+              of {formatItem(draft.preview.itemType)} from {draft.preview.hubId} and
+              create delivery runs. This action cannot be undone from this dashboard.
+            </>
+          )}
         </p>
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button
@@ -1735,7 +1820,13 @@ function PublishConfirmation({
             onClick={onConfirm}
             type="button"
           >
-            {isPublishing ? "Publishing…" : "Confirm and publish"}
+            {isPublishing
+              ? isDemoMode
+                ? "Simulating…"
+                : "Publishing…"
+              : isDemoMode
+                ? "Confirm simulated publish"
+                : "Confirm and publish"}
           </button>
         </div>
       </section>
@@ -1808,6 +1899,22 @@ function DemoBadge() {
     <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
       Demo
     </span>
+  );
+}
+
+function LocalDemoNotice() {
+  return (
+    <div
+      className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950"
+      role="status"
+    >
+      <p className="text-sm font-semibold">Local demo · simulated behavior</p>
+      <p className="mt-1 text-xs leading-5">
+        Synthetic data and actions live only in this browser session. No Cognito,
+        AWS API, or DynamoDB is used; reloading the page restores the original
+        sample data.
+      </p>
+    </div>
   );
 }
 
